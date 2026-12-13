@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>馬可夫旋律作曲家 Markov Melody Composer</title>
+<style>
+:root{--bg:#14101f;--card:#201a33;--card2:#2a2244;--ink:#efeaff;--mut:#b3a8d9;--acc:#8b6cff;--acc2:#2dd4bf;--warn:#fbbf24;--line:#3d3465}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:20px 16px 6px;max-width:980px;margin:auto}
+h1{margin:0;font-size:1.55rem}
+h1 .en{color:var(--acc2);font-size:1rem;font-weight:600}
+.sub{color:var(--mut);margin:6px 0 0;font-size:.93rem}
+main{max-width:980px;margin:auto;padding:12px 16px 30px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:1.05rem}
+.card h2 .step{color:var(--acc2)}
+label{font-size:.9rem;color:var(--mut)}
+select,input[type=number],input[type=text],textarea{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:.95rem}
+textarea{width:100%;min-height:64px;font-family:ui-monospace,monospace}
+button{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-size:.95rem;cursor:pointer}
+button.alt{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+button.teal{background:#0f766e}
+button:active{transform:translateY(1px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;gap:10px}
+@media(min-width:720px){.grid2{grid-template-columns:1fr 1fr}}
+.preset{display:flex;gap:8px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer}
+.preset input{margin-top:4px}
+.preset b{display:block}
+.preset small{color:var(--mut)}
+.tag{display:inline-block;background:#3b2f6e;color:#d6ccff;border-radius:99px;padding:0 8px;font-size:.75rem;margin-left:6px;vertical-align:2px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.chip{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-family:ui-monospace,monospace;font-size:.85rem}
+.chip small{color:var(--mut)}
+.chip.playing{background:var(--acc);color:#fff}
+.chip.rest{opacity:.55}
+.roll{display:grid;gap:1px;background:#171228;border:1px solid var(--line);border-radius:10px;padding:6px;overflow-x:auto}
+.roll i{display:block;height:9px;border-radius:2px}
+.roll i.on{background:var(--acc2)}
+.roll i.on.gen{background:var(--acc)}
+table.matrix{border-collapse:collapse;font-size:.78rem;font-family:ui-monospace,monospace}
+table.matrix th,table.matrix td{border:1px solid var(--line);padding:3px 5px;text-align:center;min-width:38px}
+table.matrix th{background:var(--card2);color:var(--mut);font-weight:600}
+.scrollx{overflow-x:auto}
+.stateRow{padding:7px 0;border-bottom:1px dashed var(--line);font-size:.9rem}
+.stateRow .from{font-family:ui-monospace,monospace;color:var(--acc2);font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;font-size:.88rem;margin:3px 0}
+.bar .nm{width:110px;font-family:ui-monospace,monospace;text-align:right}
+.bar .track{flex:1;background:var(--card2);border-radius:99px;height:14px;overflow:hidden}
+.bar .fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar .pc{width:64px;color:var(--mut)}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:.88rem}
+.stat b{color:var(--acc2);font-size:1.05rem}
+.piano{position:relative;height:150px;user-select:none;touch-action:manipulation}
+.wkey{position:absolute;top:0;height:100%;background:#f4f1ff;border:1px solid #999;border-radius:0 0 6px 6px;color:#555;font-size:.62rem;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;cursor:pointer}
+.bkey{position:absolute;top:0;height:60%;background:#191423;border:1px solid #000;border-radius:0 0 5px 5px;z-index:2;cursor:pointer}
+.wkey.hit{background:var(--acc2)}
+.bkey.hit{background:var(--acc)}
+input[type=range]{accent-color:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:var(--card2);color:var(--mut);border-radius:0;padding:8px 12px}
+.seg button.on{background:var(--acc);color:#fff}
+.note{color:var(--mut);font-size:.87rem}
+.warn{color:var(--warn)}
+footer{max-width:980px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:.83rem}
+code{background:var(--card2);padding:0 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+<h1>🎼 馬可夫旋律作曲家 <span class="en">Markov Melody Composer</span></h1>
+<p class="sub">用馬可夫鏈（Markov chain）向民謠與古典旋律「學說話」：統計每個音之後接什麼音，再依機率擲骰子生成新旋律。階數、溫度與種子都能調整，結果可重現。</p>
+</header>
+<main>
+<section class="card">
+<h2><span class="step">①</span> 選擇訓練旋律（可複選，合併成訓練語料）</h2>
+<div class="grid grid2" id="presetList"></div>
+<p class="note">⚠️ 預設旋律為教學用的<b>簡化編碼</b>（只取主旋律片段、節奏經簡化），並非原曲完整樂譜。</p>
+<label style="display:block;margin-top:8px"><input type="checkbox" id="useCustom"> 加入自訂旋律到訓練語料</label>
+<textarea id="customInput" aria-label="自訂旋律輸入">C4 E4 G4 E4 A4 G4 E4 D4 C4:2</textarea>
+<p class="note">格式：音名＋八度，冒號後為拍數（預設 1 拍），例如 <code>C4</code>、<code>F#4:0.5</code>、<code>Bb3:2</code>、<code>R:1</code>（休止符）。也可以點下方鋼琴鍵盤輸入：</p>
+<div class="row">
+<label>輸入時值
+<select id="inputDur"><option value="0.5">0.5 拍</option><option value="1" selected>1 拍</option><option value="1.5">1.5 拍</option><option value="2">2 拍</option></select></label>
+<button class="alt" id="btnRest" type="button">＋休止符</button>
+<button class="alt" id="btnUndo" type="button">⌫ 刪最後一音</button>
+<button class="alt" id="btnClearCustom" type="button">清除自訂</button>
+</div>
+<div class="piano" id="piano" style="margin-top:10px" aria-label="鋼琴鍵盤輸入"></div>
+</section>
+
+<section class="card">
+<h2><span class="step">②</span> 模型設定</h2>
+<div class="row" style="gap:16px">
+<span><label>馬可夫階數　</label><span class="seg" id="orderSeg"><button type="button" data-v="1" class="on">一階</button><button type="button" data-v="2">二階</button></span></span>
+<span><label>狀態單位　</label><span class="seg" id="modeSeg"><button type="button" data-v="pitchDur" class="on">音高＋時值</button><button type="button" data-v="pitch">僅音高</button></span></span>
+</div>
+<div class="row" style="margin-top:12px;gap:16px">
+<label>溫度 temperature <b id="tempVal">1.0</b><br>
+<input type="range" id="temp" min="0.2" max="2.5" step="0.1" value="1" style="width:200px"><br>
+<small>低＝保守、貼近原曲；高＝隨機、跳躍</small></label>
+<label>生成音數<br><input type="number" id="genLen" value="24" min="4" max="96" style="width:80px"></label>
+<label>隨機種子 seed<br><input type="number" id="seed" value="42" style="width:100px"></label>
+<button class="alt" id="btnSeed" type="button">🎲 換種子</button>
+<label>速度 BPM<br><input type="number" id="tempo" value="112" min="40" max="220" style="width:80px"></label>
+</div>
+<div class="stats" id="stats" style="margin-top:12px"></div>
+<p class="note" id="status"></p>
+</section>
+
+<section class="card">
+<h2><span class="step">③</span> 轉移機率（模型學到的東西）</h2>
+<div class="row"><label>查看某個狀態之後的機率分布：
+<select id="stateSel"></select></label></div>
+<div id="distBars" style="margin:8px 0"></div>
+<div class="scrollx" id="matrixBox"></div>
+<p class="note">一階模型顯示完整轉移矩陣（列＝目前的音，欄＝下一個音，數字＝機率 %，顏色越深機率越高）；二階模型狀態太多，改列出出現次數最多的狀態。</p>
+</section>
+
+<section class="card">
+<h2><span class="step">④</span> 原旋律 vs 生成旋律</h2>
+<div class="row">
+<button class="teal" id="btnPlayOrig" type="button">▶ 播放原旋律</button>
+<button id="btnGen" type="button">✨ 重新生成</button>
+<button class="teal" id="btnPlayGen" type="button">▶ 播放生成旋律</button>
+<button class="alt" id="btnStop" type="button">■ 停止</button>
+<button class="alt" id="btnCopy" type="button">複製生成旋律文字</button>
+</div>
+<h3 style="margin:14px 0 2px;font-size:.95rem">原旋律 <span class="note" id="origName"></span></h3>
+<div class="chips" id="origChips"></div>
+<div class="roll" id="origRoll"></div>
+<h3 style="margin:14px 0 2px;font-size:.95rem">生成旋律 <span class="note" id="genInfo"></span></h3>
+<div class="chips" id="genChips"></div>
+<div class="roll" id="genRoll"></div>
+</section>
+
+<section class="card">
+<h2>📖 原理小抄</h2>
+<p class="note" style="font-size:.92rem;color:var(--ink)">
+<b>馬可夫鏈</b>假設「下一個音只跟目前的狀態有關」。<b>一階</b>看前 1 個音、<b>二階</b>看前 2 個音（二階通常更像原曲，但需要的資料更多）。
+訓練就是數次數：例如原曲裡 G 之後接了 3 次 E、1 次 A，模型就記下 P(E|G)=75%、P(A|G)=25%。
+生成時依機率抽樣，一步一步往下走。<b>溫度</b>會把機率分布磨平或削尖：溫度 &lt; 1 時高機率的音更常被選中（保守），溫度 &gt; 1 時各音機會趨近均等（狂野）。
+<b>種子</b>固定時，同一模型必定生成同一首旋律，方便重現與比較。本站的訓練與生成皆為真實運算，沒有預先寫好的「生成結果」。</p>
+</section>
+</main>
+<footer>
+<p><b>免責聲明（Disclaimer）</b>：本站為教育與娛樂用途的互動示範。預設旋律為簡化編碼的教學片段，不代表原作完整內容；生成旋律由機率模型即時產生，可能與既有作品偶然相似，使用前請自行確認權利狀態。所有運算皆在你的瀏覽器本機完成，不上傳任何資料。</p>
+</footer>
+<script>
+"use strict";
+/* ============ core Markov logic (pure, testable) ============ */
+var START="^", END="$";
+var NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var LETTER_PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function noteName(m){return NOTE_NAMES[((m%12)+12)%12]+(Math.floor(m/12)-1);}
+function midiToFreq(m){return 440*Math.pow(2,(m-69)/12);}
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* Preset melodies: simplified encodings for teaching (labelled in UI). */
+var PRESETS=[
+{id:"twinkle",name:"小星星",en:"Twinkle Twinkle Little Star",style:"民謠／兒歌",
+ desc:"C 大調，樂句重複性高，一階模型就學得很好。",
+ melody:"C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2"},
+{id:"ode",name:"歡樂頌（貝多芬）",en:"Ode to Joy",style:"古典",
+ desc:"第九號交響曲主題的簡化版，級進為主、偶有跳進。",
+ melody:"E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2"},
+{id:"jasmine",name:"茉莉花",en:"Mo Li Hua (Jasmine Flower)",style:"中國民謠",
+ desc:"五聲音階旋律的簡化片段，音高集合小、轉移很集中。",
+ melody:"E4:0.5 G4:0.5 G4 A4:0.5 G4:0.5 E4 G4:0.5 A4:0.5 C5 A4:0.5 G4:0.5 E4 D4:0.5 E4:0.5 G4 E4:2 E4:0.5 G4:0.5 G4 A4:0.5 C5:0.5 A4:0.5 G4 E4:0.5 D4:0.5 E4 G4:2"},
+{id:"minuet",name:"G 大調小步舞曲",en:"Minuet in G (Notebook for Anna Magdalena)",style:"巴洛克古典",
+ desc:"巴哈《安娜・瑪格達萊娜筆記本》名曲的簡化片段，含 F# 與較多跳進。",
+ melody:"D5 G4:0.5 A4:0.5 B4:0.5 C5:0.5 D5 G4 G4 E5 C5:0.5 D5:0.5 E5:0.5 F#5:0.5 G4 G4 C5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 B4 C5 D5 G4:2"},
+{id:"sakura",name:"櫻花",en:"Sakura Sakura",style:"日本民謠",
+ desc:"都節音階（帶半音的五聲音階）簡化片段，氛圍與西方大調很不同。",
+ melody:"A4 A4 B4:2 A4 A4 B4:2 A4 B4 C5 B4 A4 B4 A4:2 E4:0.5 F4:0.5 E4 D4 C4 D4 E4:2 A4 A4 B4:2 A4 B4 A4:2"}
+];
+
+/* Parse "C4 E4:2 F#4 Bb3:0.5 R:1" -> [{midi:60,dur:1},...,{midi:null,dur:1}] */
+function parseNoteInput(text){
+  var parts=String(text||"").split(/[\s,，、|]+/).filter(function(s){return s.length>0;});
+  return parts.map(function(tok){
+    var m=tok.match(/^[Rr](?::([0-9]*\.?[0-9]+))?$/);
+    if(m)return{midi:null,dur:m[1]?parseFloat(m[1]):1};
+    m=tok.match(/^([A-Ga-g])(#|b)?(-?[0-9])?(?::([0-9]*\.?[0-9]+))?$/);
+    if(!m)throw new Error("無法解析的音符："+tok);
+    var pc=LETTER_PC[m[1].toUpperCase()];
+    if(m[2]==="#")pc+=1; else if(m[2]==="b")pc-=1;
+    var oct=m[3]!==undefined?parseInt(m[3],10):4;
+    return{midi:(oct+1)*12+pc,dur:m[4]?parseFloat(m[4]):1};
+  });
+}
+function notesToText(notes){
+  return notes.map(function(n){
+    var s=n.midi===null?"R":noteName(n.midi);
+    return n.dur!==1?s+":"+n.dur:s;
+  }).join(" ");
+}
+/* mode: "pitch" -> token "60" ; "pitchDur" -> "60:1" ; rest -> "R" / "R:1" */
+function tokenize(notes,mode){
+  return notes.map(function(n){
+    var p=n.midi===null?"R":String(n.midi);
+    return mode==="pitchDur"?p+":"+n.dur:p;
+  });
+}
+function detokenize(tokens,mode){
+  return tokens.map(function(t){
+    if(mode==="pitchDur"){
+      var i=t.lastIndexOf(":");
+      var p=t.slice(0,i),d=parseFloat(t.slice(i+1));
+      return{midi:p==="R"?null:parseInt(p,10),dur:isNaN(d)?1:d};
+    }
+    return{midi:t==="R"?null:parseInt(t,10),dur:1};
+  });
+}
+function tokenLabel(t,mode){
+  var n=detokenize([t],mode)[0];
+  var s=n.midi===null?"休止":noteName(n.midi);
+  return mode==="pitchDur"?s+"·"+n.dur+"拍":s;
+}
+/* Train an order-k Markov chain on token sequences (array of arrays).
+   Sequences are padded with START tokens and terminated by END. */
+function train(sequences,order){
+  order=order||1;
+  var counts={},totals={},vocabSet={},total=0;
+  sequences.forEach(function(seq){
+    seq.forEach(function(t){vocabSet[t]=true;});
+    var padded=[];
+    for(var i=0;i<order;i++)padded.push(START);
+    padded=padded.concat(seq,[END]);
+    for(var j=0;j+order<padded.length;j++){
+      var state=padded.slice(j,j+order).join("|");
+      var next=padded[j+order];
+      if(!counts[state]){counts[state]={};totals[state]=0;}
+      counts[state][next]=(counts[state][next]||0)+1;
+      totals[state]++;total++;
+    }
+  });
+  return{order:order,counts:counts,totals:totals,
+    vocab:Object.keys(vocabSet),totalTransitions:total,
+    sequenceCount:sequences.length};
+}
+/* Probability distribution over next tokens from a state, with temperature.
+   p_i^(1/T) renormalized; T=1 is the raw empirical distribution. */
+function transitionProbs(model,state,temperature){
+  var T=temperature===undefined?1:temperature;
+  if(!(T>0))throw new Error("temperature must be > 0");
+  var row=model.counts[state];
+  if(!row)return[];
+  var tot=model.totals[state];
+  var items=Object.keys(row).map(function(t){
+    return{token:t,count:row[t],prob:Math.pow(row[t]/tot,1/T)};
+  });
+  var sum=items.reduce(function(s,x){return s+x.prob;},0);
+  items.forEach(function(x){x.prob/=sum;});
+  items.sort(function(a,b){return b.prob-a.prob||(a.token<b.token?-1:1);});
+  return items;
+}
+function generate(model,opts){
+  opts=opts||{};
+  var length=opts.length===undefined?16:opts.length;
+  var T=opts.temperature===undefined?1:opts.temperature;
+  var rng=opts.rng||mulberry32(opts.seed===undefined?1:opts.seed);
+  var exact=!!opts.exactLength;
+  var state=[];
+  for(var i=0;i<model.order;i++)state.push(START);
+  var out=[];
+  while(out.length<length){
+    var dist=transitionProbs(model,state.join("|"),T);
+    if(dist.length===0)break;
+    if(exact&&dist.length>1){
+      var filtered=dist.filter(function(x){return x.token!==END;});
+      if(filtered.length>0){
+        var s=filtered.reduce(function(a,x){return a+x.prob;},0);
+        dist=filtered.map(function(x){return{token:x.token,count:x.count,prob:x.prob/s};});
+      }
+    }
+    var r=rng(),acc=0,pick=dist[dist.length-1].token;
+    for(var k=0;k<dist.length;k++){acc+=dist[k].prob;if(r<acc){pick=dist[k].token;break;}}
+    if(pick===END)break;
+    out.push(pick);
+    state=state.slice(1).concat([pick]);
+  }
+  return out;
+}
+/* Weighted average entropy (bits) of the chain's transition distributions. */
+function entropy(model){
+  if(model.totalTransitions===0)return 0;
+  var h=0;
+  Object.keys(model.counts).forEach(function(state){
+    var w=model.totals[state]/model.totalTransitions;
+    transitionProbs(model,state,1).forEach(function(x){
+      if(x.prob>0)h-=w*x.prob*Math.log2(x.prob);
+    });
+  });
+  return h;
+}
+</script>
+<script>
+"use strict";
+/* ============ UI + WebAudio ============ */
+var $=function(id){return document.getElementById(id);};
+var state={order:1,mode:"pitchDur",model:null,origNotes:[],origName:"",genNotes:[],genTokens:[]};
+var audioCtx=null,playTimers=[],playingNodes=[];
+function ensureAudio(){
+  if(audioCtx)return audioCtx;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    audioCtx=new AC();
+  }catch(e){return null;}
+  return audioCtx;
+}
+function stopPlayback(){
+  playTimers.forEach(clearTimeout);playTimers=[];
+  playingNodes.forEach(function(n){try{n.stop();}catch(e){}});
+  playingNodes=[];
+  document.querySelectorAll(".chip.playing").forEach(function(c){c.classList.remove("playing");});
+  document.querySelectorAll(".wkey.hit,.bkey.hit").forEach(function(c){c.classList.remove("hit");});
+}
+/* Play notes [{midi,dur}]; returns false if WebAudio unavailable. */
+function playNotes(notes,opts){
+  opts=opts||{};
+  var tempo=opts.tempo||112,beat=60/tempo;
+  var ctx=ensureAudio();
+  stopPlayback();
+  if(!ctx){if(opts.onUnavailable)opts.onUnavailable();return false;}
+  if(ctx.state==="suspended"&&ctx.resume)ctx.resume();
+  var t=ctx.currentTime+0.06,elapsed=0;
+  notes.forEach(function(n,i){
+    var durSec=Math.max(0.08,n.dur*beat);
+    if(n.midi!==null){
+      var osc=ctx.createOscillator(),g=ctx.createGain();
+      osc.type="triangle";osc.frequency.value=midiToFreq(n.midi);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.32,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+durSec*0.95);
+      osc.connect(g);g.connect(ctx.destination);
+      osc.start(t);osc.stop(t+durSec);
+      playingNodes.push(osc);
+    }
+    if(opts.onNote){
+      (function(idx,ms){playTimers.push(setTimeout(function(){opts.onNote(idx);},ms));})(i,elapsed*1000+60);
+    }
+    t+=durSec;elapsed+=durSec;
+  });
+  if(opts.onEnd)playTimers.push(setTimeout(opts.onEnd,elapsed*1000+150));
+  return true;
+}
+function highlight(chipsId,notes,idx){
+  var box=$(chipsId);
+  Array.prototype.forEach.call(box.children,function(c,i){
+    c.classList.toggle("playing",i===idx);
+  });
+  document.querySelectorAll(".wkey.hit,.bkey.hit").forEach(function(c){c.classList.remove("hit");});
+  var n=notes[idx];
+  if(n&&n.midi!==null){
+    var k=document.querySelector('[data-midi="'+n.midi+'"]');
+    if(k)k.classList.add("hit");
+  }
+}
+function renderChips(boxId,notes){
+  var box=$(boxId);box.innerHTML="";
+  notes.forEach(function(n){
+    var s=document.createElement("span");
+    s.className="chip"+(n.midi===null?" rest":"");
+    s.innerHTML=(n.midi===null?"休止":noteName(n.midi))+" <small>"+n.dur+"拍</small>";
+    box.appendChild(s);
+  });
+}
+function renderRoll(boxId,notes,gen){
+  var box=$(boxId);box.innerHTML="";
+  var pitches=notes.filter(function(n){return n.midi!==null;}).map(function(n){return n.midi;});
+  if(pitches.length===0||notes.length===0){box.style.display="none";return;}
+  box.style.display="grid";
+  var hi=Math.max.apply(null,pitches),lo=Math.min.apply(null,pitches);
+  var rows=hi-lo+1;
+  box.style.gridTemplateColumns="repeat("+notes.length+",minmax(10px,1fr))";
+  box.style.gridTemplateRows="repeat("+rows+",9px)";
+  notes.forEach(function(n,i){
+    if(n.midi===null)return;
+    var cell=document.createElement("i");
+    cell.className="on"+(gen?" gen":"");
+    cell.style.gridColumn=(i+1);
+    cell.style.gridRow=(hi-n.midi+1);
+    cell.title=noteName(n.midi);
+    box.appendChild(cell);
+  });
+}
+function buildPiano(){
+  var piano=$("piano");piano.innerHTML="";
+  var lo=60,hi=84,whites=[];
+  for(var m=lo;m<=hi;m++)if([0,2,4,5,7,9,11].indexOf(m%12)>=0)whites.push(m);
+  var wPct=100/whites.length;
+  whites.forEach(function(m,i){
+    var k=document.createElement("div");
+    k.className="wkey";k.dataset.midi=m;
+    k.style.left=(i*wPct)+"%";k.style.width=wPct+"%";
+    k.textContent=m%12===0?noteName(m):"";
+    k.addEventListener("click",function(){inputNote(m);});
+    piano.appendChild(k);
+  });
+  var wi=0;
+  for(var m2=lo;m2<=hi;m2++){
+    if([0,2,4,5,7,9,11].indexOf(m2%12)>=0){wi++;continue;}
+    var b=document.createElement("div");
+    b.className="bkey";b.dataset.midi=m2;
+    b.style.left=(wi*wPct-wPct*0.3)+"%";b.style.width=(wPct*0.6)+"%";
+    b.addEventListener("click",function(mm){return function(){inputNote(mm);};}(m2));
+    piano.appendChild(b);
+  }
+}
+function inputNote(midi){
+  var dur=parseFloat($("inputDur").value);
+  var ta=$("customInput");
+  var tok=noteName(midi)+(dur!==1?":"+dur:"");
+  ta.value=(ta.value.trim()?ta.value.trim()+" ":"")+tok;
+  $("useCustom").checked=true;
+  var ctx=ensureAudio();
+  if(ctx)playNotes([{midi:midi,dur:0.5}],{tempo:120});
+  rebuild();
+}
+function selectedPresets(){
+  return PRESETS.filter(function(p){
+    var cb=document.querySelector('input[data-preset="'+p.id+'"]');
+    return cb&&cb.checked;
+  });
+}
+function gatherCorpus(){
+  var seqs=[],names=[],firstNotes=null,firstName="";
+  selectedPresets().forEach(function(p){
+    var notes=parseNoteInput(p.melody);
+    seqs.push(tokenize(notes,state.mode));names.push(p.name);
+    if(!firstNotes){firstNotes=notes;firstName=p.name;}
+  });
+  if($("useCustom").checked&&$("customInput").value.trim()){
+    var cn=parseNoteInput($("customInput").value);
+    if(cn.length>0){seqs.push(tokenize(cn,state.mode));names.push("自訂旋律");
+      if(!firstNotes){firstNotes=cn;firstName="自訂旋律";}}
+  }
+  return{seqs:seqs,names:names,firstNotes:firstNotes||[],firstName:firstName};
+}
+function rebuild(){
+  var status=$("status");status.textContent="";status.className="note";
+  var corpus;
+  try{corpus=gatherCorpus();}
+  catch(e){status.textContent="⚠️ "+e.message;status.className="note warn";return;}
+  if(corpus.seqs.length===0){
+    status.textContent="⚠️ 請至少勾選一首預設旋律，或加入自訂旋律。";
+    status.className="note warn";state.model=null;return;
+  }
+  state.model=train(corpus.seqs,state.order);
+  state.origNotes=corpus.firstNotes;state.origName=corpus.firstName;
+  var m=state.model;
+  $("stats").innerHTML=
+    '<span class="stat">訓練來源 <b>'+corpus.names.join("＋")+'</b></span>'+
+    '<span class="stat">詞彙量 <b>'+m.vocab.length+'</b> 種音</span>'+
+    '<span class="stat">狀態數 <b>'+Object.keys(m.counts).length+'</b></span>'+
+    '<span class="stat">轉移次數 <b>'+m.totalTransitions+'</b></span>'+
+    '<span class="stat">平均熵 <b>'+entropy(m).toFixed(2)+'</b> bits</span>';
+  $("origName").textContent="（"+state.origName+"，簡化編碼）";
+  renderChips("origChips",state.origNotes);
+  renderRoll("origRoll",state.origNotes,false);
+  renderStateOptions();renderMatrix();regenerate();
+}
+function stateLabel(s){
+  return s.split("|").map(function(t){
+    return t===START?"（開頭）":t===END?"（結尾）":tokenLabel(t,state.mode);
+  }).join(" → ");
+}
+function renderStateOptions(){
+  var sel=$("stateSel");var prev=sel.value;sel.innerHTML="";
+  var states=Object.keys(state.model.counts).sort(function(a,b){
+    return state.model.totals[b]-state.model.totals[a];
+  });
+  states.forEach(function(s){
+    var o=document.createElement("option");o.value=s;
+    o.textContent=stateLabel(s)+"（出現 "+state.model.totals[s]+" 次）";
+    sel.appendChild(o);
+  });
+  if(states.indexOf(prev)>=0)sel.value=prev;
+  renderDist();
+}
+function renderDist(){
+  var box=$("distBars");box.innerHTML="";
+  if(!state.model)return;
+  var T=parseFloat($("temp").value);
+  var dist=transitionProbs(state.model,$("stateSel").value,T);
+  dist.forEach(function(x){
+    var row=document.createElement("div");row.className="bar";
+    var nm=x.token===END?"（結束）":tokenLabel(x.token,state.mode);
+    row.innerHTML='<span class="nm"></span><span class="track"><span class="fill" style="display:block;width:'+
+      (x.prob*100).toFixed(1)+'%"></span></span><span class="pc">'+(x.prob*100).toFixed(1)+'%</span>';
+    row.querySelector(".nm").textContent=nm;
+    box.appendChild(row);
+  });
+}
+function renderMatrix(){
+  var box=$("matrixBox");box.innerHTML="";
+  var m=state.model;if(!m)return;
+  if(m.order===1&&m.vocab.length<=26){
+    var cols=m.vocab.slice().sort(function(a,b){
+      var na=detokenize([a],state.mode)[0],nb=detokenize([b],state.mode)[0];
+      return (na.midi===null?999:na.midi)-(nb.midi===null?999:nb.midi)||na.dur-nb.dur;
+    }).concat([END]);
+    var rows=[START].concat(cols.slice(0,-1));
+    var html='<table class="matrix"><tr><th>目前＼下一個</th>';
+    cols.forEach(function(c){html+="<th>"+(c===END?"結束":tokenLabel(c,state.mode))+"</th>";});
+    html+="</tr>";
+    rows.forEach(function(r){
+      html+="<tr><th>"+(r===START?"開頭":tokenLabel(r,state.mode))+"</th>";
+      var dist={};
+      transitionProbs(m,r,1).forEach(function(x){dist[x.token]=x.prob;});
+      cols.forEach(function(c){
+        var p=dist[c]||0;
+        html+='<td style="background:rgba(139,108,255,'+(p*0.85).toFixed(2)+')">'+
+          (p>0?Math.round(p*100):"·")+"</td>";
+      });
+      html+="</tr>";
+    });
+    box.innerHTML=html+"</table>";
+  }else{
+    var states=Object.keys(m.counts).sort(function(a,b){return m.totals[b]-m.totals[a];}).slice(0,30);
+    var html2="";
+    states.forEach(function(s){
+      var dist=transitionProbs(m,s,1).map(function(x){
+        return (x.token===END?"結束":tokenLabel(x.token,state.mode))+" "+Math.round(x.prob*100)+"%";
+      }).join("、");
+      html2+='<div class="stateRow"><span class="from">'+stateLabel(s)+"</span> → "+dist+"</div>";
+    });
+    box.innerHTML=html2+'<p class="note">（僅列出現次數最多的 30 個狀態；完整分布可用上方選單查看。）</p>';
+  }
+}
+function regenerate(){
+  if(!state.model)return;
+  var len=Math.max(1,parseInt($("genLen").value,10)||24);
+  var seed=parseInt($("seed").value,10)||0;
+  var T=parseFloat($("temp").value);
+  state.genTokens=generate(state.model,{length:len,temperature:T,seed:seed,exactLength:true});
+  state.genNotes=detokenize(state.genTokens,state.mode);
+  $("genInfo").textContent="（"+state.order+" 階、溫度 "+T.toFixed(1)+"、種子 "+seed+"）";
+  renderChips("genChips",state.genNotes);
+  renderRoll("genRoll",state.genNotes,true);
+  renderDist();
+}
+function playWithHighlight(notes,chipsId){
+  var ok=playNotes(notes,{tempo:parseInt($("tempo").value,10)||112,
+    onNote:function(i){highlight(chipsId,notes,i);},
+    onEnd:function(){highlight(chipsId,notes,-1);},
+    onUnavailable:function(){
+      var s=$("status");s.textContent="⚠️ 此瀏覽器不支援 WebAudio，無法播放聲音。";s.className="note warn";
+    }});
+  return ok;
+}
+function init(){
+  var list=$("presetList");
+  PRESETS.forEach(function(p,i){
+    var lab=document.createElement("label");lab.className="preset";
+    lab.innerHTML='<input type="checkbox" data-preset="'+p.id+'"'+(i===0?" checked":"")+'>'+
+      "<span><b></b><small></small></span>";
+    lab.querySelector("b").innerHTML=p.name+'<span class="tag">'+p.style+"</span>";
+    lab.querySelector("small").textContent=p.en+" — "+p.desc;
+    lab.querySelector("input").addEventListener("change",rebuild);
+    list.appendChild(lab);
+  });
+  buildPiano();
+  $("useCustom").addEventListener("change",rebuild);
+  $("customInput").addEventListener("input",function(){if($("useCustom").checked)rebuild();});
+  $("btnRest").addEventListener("click",function(){
+    var dur=parseFloat($("inputDur").value),ta=$("customInput");
+    ta.value=(ta.value.trim()?ta.value.trim()+" ":"")+"R"+(dur!==1?":"+dur:"");
+    $("useCustom").checked=true;rebuild();
+  });
+  $("btnUndo").addEventListener("click",function(){
+    var ta=$("customInput"),parts=ta.value.trim().split(/\s+/).filter(Boolean);
+    parts.pop();ta.value=parts.join(" ");rebuild();
+  });
+  $("btnClearCustom").addEventListener("click",function(){$("customInput").value="";rebuild();});
+  function seg(id,fn){
+    $(id).addEventListener("click",function(e){
+      var b=e.target.closest("button");if(!b)return;
+      Array.prototype.forEach.call($(id).children,function(c){c.classList.toggle("on",c===b);});
+      fn(b.dataset.v);
+    });
+  }
+  seg("orderSeg",function(v){state.order=parseInt(v,10);rebuild();});
+  seg("modeSeg",function(v){state.mode=v;rebuild();});
+  $("temp").addEventListener("input",function(){
+    $("tempVal").textContent=parseFloat($("temp").value).toFixed(1);regenerate();
+  });
+  $("genLen").addEventListener("change",regenerate);
+  $("seed").addEventListener("change",regenerate);
+  $("btnSeed").addEventListener("click",function(){
+    $("seed").value=Math.floor(Math.random()*100000);regenerate();
+  });
+  $("btnGen").addEventListener("click",regenerate);
+  $("stateSel").addEventListener("change",renderDist);
+  $("btnPlayOrig").addEventListener("click",function(){playWithHighlight(state.origNotes,"origChips");});
+  $("btnPlayGen").addEventListener("click",function(){playWithHighlight(state.genNotes,"genChips");});
+  $("btnStop").addEventListener("click",stopPlayback);
+  $("btnCopy").addEventListener("click",function(){
+    var text=notesToText(state.genNotes);
+    function done(){$("status").textContent="已複製生成旋律："+text;$("status").className="note";}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){$("status").textContent=text;});
+    }else{$("status").textContent=text;}
+  });
+  rebuild();
+}
+window.__app={
+  PRESETS:PRESETS,START:START,END:END,
+  noteName:noteName,midiToFreq:midiToFreq,mulberry32:mulberry32,
+  parseNoteInput:parseNoteInput,notesToText:notesToText,
+  tokenize:tokenize,detokenize:detokenize,tokenLabel:tokenLabel,
+  train:train,transitionProbs:transitionProbs,generate:generate,entropy:entropy,
+  playNotes:playNotes,stopPlayback:stopPlayback,
+  getState:function(){return state;}
+};
+init();
+</script>
+</body>
+</html>
